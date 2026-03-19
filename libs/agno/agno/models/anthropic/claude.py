@@ -937,6 +937,12 @@ class Claude(Model):
                     model_response.provider_data["context_management"] = response.context_management.model_dump()  # type: ignore
                 else:
                     model_response.provider_data["context_management"] = response.context_management  # type: ignore
+
+        # Surface stop_reason so callers can detect truncation (max_tokens) or other stop conditions
+        if response.stop_reason:
+            model_response.provider_data = model_response.provider_data or {}
+            model_response.provider_data["stop_reason"] = response.stop_reason
+
         # Extract file IDs if skills are enabled
         if self.skills and response.content:
             file_ids: List[str] = []
@@ -1088,6 +1094,15 @@ class Claude(Model):
             and response.message.usage is not None  # type: ignore
         ):
             model_response.response_usage = self._get_metrics(response.message.usage)  # type: ignore
+
+        # Surface stop_reason so callers can detect truncation (max_tokens) or other stop conditions
+        if (
+            isinstance(response, (MessageStopEvent, ParsedBetaMessageStopEvent))
+            and hasattr(response, "message")
+            and hasattr(response.message, "stop_reason")
+        ):
+            model_response.provider_data = model_response.provider_data or {}
+            model_response.provider_data["stop_reason"] = response.message.stop_reason  # type: ignore
 
         # Capture the Beta response
         try:
